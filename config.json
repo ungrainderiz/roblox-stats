@@ -1,0 +1,40 @@
+{
+  "collect_every_minutes": 10,
+  "games": [
+    {
+      "universeId": 10786704746,
+      "label": "Hide & Snipe",
+      "mine": true
+    },
+    {
+      "universeId": 10531449187,
+      "label": "Hide n Snipe",
+      "mine": false
+    },
+    {
+      "universeId": 10003846420,
+      "label": "Camo Or Snipe!",
+      "mine": false
+    },
+    {
+      "universeId": 10778981395,
+      "label": "Snipe and Hide!",
+      "mine": false
+    },
+    {
+      "universeId": 10728750348,
+      "label": "Sniper Duels 2.0",
+      "mine": false
+    },
+    {
+      "universeId": 7264587281,
+      "label": "SNIPER DUELS",
+      "mine": false
+    },
+    {
+      "universeId": 10776132753,
+      "label": "Dive & Catch 🪂",
+      "mine": false
+    }
+  ]
+}
