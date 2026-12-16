@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stats Roblox – Hide &amp; Snipe</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --good: #006c10; --bad: #b42a2b; --wash: rgba(37,125,224,0.08);
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+  --ref: #666666;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --good: #53c556; --bad: #eb6263; --wash: rgba(51,140,237,0.14);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+    --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+    --ref: #9c9c9c;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919;
+  --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --good: #53c556; --bad: #eb6263; --wash: rgba(51,140,237,0.14);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; --series-8: #eb6263;
+  --ref: #9c9c9c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--page); color: var(--text-primary);
+  min-height: 100vh; padding: 24px clamp(12px, 3vw, 40px) 48px;
+  font-size: 14px; line-height: 1.45;
+}
+header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 20px; }
+header h1 { font-size: 22px; margin: 0; font-weight: 650; }
+header .sub { color: var(--text-secondary); }
+header .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+button, select, input {
+  font: inherit; color: var(--text-primary); background: var(--surface-1);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+}
+button { cursor: pointer; }
+button:hover { background: var(--wash); }
+button.primary { background: var(--series-1); color: #fff; border-color: transparent; }
+h2 { font-size: 16px; margin: 28px 0 4px; font-weight: 650; }
+.lead { color: var(--text-secondary); margin: 0 0 12px; max-width: 900px; }
+.card {
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; min-width: 0;
+}
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.tile .label { color: var(--text-secondary); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 600; margin: 2px 0; }
+.tile .cmp { font-size: 12.5px; color: var(--text-secondary); }
+.cmp .up { color: var(--good); font-weight: 600; }
+.cmp .down { color: var(--bad); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-top: 12px; }
+.chart-title { font-weight: 600; margin-bottom: 2px; }
+.chart-sub { color: var(--text-secondary); font-size: 12.5px; margin-bottom: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--ref) 0 5px, transparent 5px 8px) !important; height: 2px; }
+.legend i.dot { background: repeating-linear-gradient(90deg, var(--ref) 0 2px, transparent 2px 5px) !important; height: 2px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12.5px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 5;
+}
+.tip .t { color: var(--text-secondary); margin-bottom: 4px; }
+.tip .row { display: flex; align-items: center; gap: 6px; }
+.tip .row b { margin-left: auto; padding-left: 12px; font-variant-numeric: tabular-nums; }
+.tip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.empty { color: var(--text-secondary); padding: 24px 0; text-align: center; }
+details { margin-top: 8px; font-size: 12.5px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 500; font-size: 12.5px; cursor: pointer; user-select: none; }
+tr.mine td { background: var(--wash); }
+td .name { display: inline-flex; align-items: center; gap: 8px; }
+td .name img { width: 24px; height: 24px; border-radius: 6px; }
+td .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+td button.x { padding: 0 6px; border: none; background: none; color: var(--text-secondary); }
+.scroll { overflow-x: auto; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; }
+.seg button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
+.note { font-size: 12.5px; color: var(--text-secondary); margin-top: 8px; }
+.warn { border-left: 3px solid #fbb315; padding: 8px 12px; background: var(--surface-1); border-radius: 8px; margin: 8px 0 0; font-size: 13px; }
+.search-res { margin-top: 8px; }
+.search-res td button { padding: 2px 10px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <div>
+      <h1>Stats Roblox</h1>
+      <div class="sub" id="status">Chargement…</div>
+    </div>
+    <div class="actions">
+      <button id="btnCollect" class="primary" title="Relever maintenant les chiffres publics">Relever maintenant</button>
+      <button id="btnTheme" title="Changer de thème">Thème</button>
+    </div>
+  </header>
+
+  <section id="mine"></section>
+
+  <h2>Comparaison avec des jeux similaires</h2>
+  <p class="lead">Chiffres publics (joueurs en ligne, visites, favoris, votes) relevés par l'outil à chaque passage. L'historique commence au premier relevé : il n'existe pas d'API publique pour le passé.</p>
+  <div class="card">
+    <div class="scroll"><table id="cmpTable"></table></div>
+    <div class="note">Taux de like = pouces haut / (haut + bas). Favoris / 1 000 visites : l'envie de revenir, comparable entre petits et gros jeux. Les écarts sur 24 h et 7 j s'affichent dès que l'historique est assez long.</div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="controls">
+      <select id="selMetric" aria-label="Métrique">
+        <option value="playing">Joueurs en ligne (CCU)</option>
+        <option value="vph">Visites par heure</option>
+        <option value="visits">Visites cumulées</option>
+        <option value="favorites">Favoris</option>
+        <option value="like">Taux de like (%)</option>
+      </select>
+      <div class="seg" id="segRange" role="group" aria-label="Période">
+        <button data-v="1">24 h</button><button data-v="7" aria-pressed="true">7 j</button><button data-v="30">30 j</button><button data-v="0">Tout</button>
+      </div>
+      <div class="seg" id="segScale" role="group" aria-label="Échelle">
+        <button data-v="lin" aria-pressed="true">Linéaire</button><button data-v="log">Log</button>
+      </div>
+    </div>
+    <div id="cmpChart"></div>
+  </div>
+
+  <div id="addSection">
+  <h2>Ajouter un jeu à suivre</h2>
+  <div class="card">
+    <div class="controls">
+      <input id="inSearch" placeholder="Chercher un jeu (ex. sniper)…" style="min-width:260px">
+      <button id="btnSearch">Chercher</button>
+      <span class="note" style="margin:0">ou ID direct :</span>
+      <input id="inId" placeholder="placeId ou universeId" style="width:200px">
+      <button id="btnAdd">Suivre</button>
+    </div>
+    <div id="searchRes" class="search-res"></div>
+  </div>
+  </div>
+  <p class="note" id="staticNote" hidden>Version en ligne, mise à jour par GitHub Actions toutes les 15 min environ. Pour changer les jeux suivis, modifie <code>config.json</code> dans le dépôt GitHub. Les analytics privées (rétention, sessions, revenus) ne sont visibles que dans la version locale.</p>
+</div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const nf = new Intl.NumberFormat("fr-FR");
+const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+const fmtN = v => v == null || isNaN(v) ? "—" : (Math.abs(v) >= 1e5 ? compact.format(v) : nf1.format(v));
+const fmtPct = v => v == null || isNaN(v) ? "—" : nf1.format(v * 100) + " %";
+const fmtMin = v => v == null ? "—" : nf1.format(v) + " min";
+const fmtDate = (ms, withTime) => new Date(ms).toLocaleString("fr-FR",
+  withTime ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" });
+const cssVar = n => getComputedStyle($(".viz-root")).getPropertyValue(n).trim();
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let DATA = null;
+const STATIC = !["127.0.0.1", "localhost"].includes(location.hostname);
+if (STATIC) {
+  $("#btnCollect").hidden = true; $("#addSection").hidden = true; $("#staticNote").hidden = false;
+}
+const state = { metric: "playing", range: 7, scale: "lin", sort: { key: "playing", dir: -1 } };
+
+// ------------------------------------------------------------------ graphique
+// series: [{name, color, dash?, points:[[ms, v]]}]
+function lineChart(el, { series, yFmt = fmtN, height = 260, log = false, withTime = false, yMin0 = true, yInt = false }) {
+  el.innerHTML = "";
+  const all = series.flatMap(s => s.points.filter(p => p[1] != null && isFinite(p[1])));
+  if (!all.length) { el.innerHTML = '<div class="empty">Pas encore de données sur cette période.</div>'; return; }
+  const legend = document.createElement("div"); legend.className = "legend";
+  if (series.length > 1) legend.innerHTML = series.map(s =>
+    `<span><i class="${s.dash || ""}" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("");
+  el.appendChild(legend);
+  const box = document.createElement("div"); box.className = "chart"; el.appendChild(box);
+  const W = Math.max(320, box.clientWidth || el.clientWidth || 600), H = height;
+  const m = { l: 52, r: 16, t: 10, b: 26 };
+  let x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0]));
+  if (x0 === x1) { x0 -= 3600e3 * 12; x1 += 3600e3 * 12; }
+  const tf = v => log ? Math.log10(Math.max(v, 1)) : v;
+  let yLo = Math.min(...all.map(p => tf(p[1]))), yHi = Math.max(...all.map(p => tf(p[1])));
+  if (!log && yMin0) yLo = Math.min(0, yLo);
+  if (log) { yLo = Math.floor(yLo); yHi = Math.max(Math.ceil(yHi), yLo + 1); }
+  let ticks;
+  if (log) { ticks = []; for (let e = yLo; e <= yHi; e++) ticks.push(e); }
+  else {
+    if (yHi === yLo) yHi = yLo + 1;
+    const raw = (yHi - yLo) / 4, mag = 10 ** Math.floor(Math.log10(raw));
+    let step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => s >= raw);
+    if (yInt) step = Math.max(1, Math.round(step));
+    yLo = Math.floor(yLo / step) * step; yHi = Math.ceil(yHi / step) * step;
+    ticks = []; for (let v = yLo; v <= yHi + step / 2; v += step) ticks.push(+v.toFixed(10));
+  }
+  const X = t => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = v => m.t + (1 - (tf(v) - yLo) / (yHi - yLo || 1)) * (H - m.t - m.b);
+  const Yt = tv => m.t + (1 - (tv - yLo) / (yHi - yLo || 1)) * (H - m.t - m.b);
+  const ns = "http://www.w3.org/2000/svg";
+  let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  for (const tv of ticks) {
+    const y = Yt(tv);
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="${cssVar(tv === yLo ? "--axis" : "--grid")}" stroke-width="1"/>`;
+    svg += `<text x="${m.l - 8}" y="${y + 4}" text-anchor="end">${esc(yFmt(log ? 10 ** tv : tv))}</text>`;
+  }
+  const nx = Math.max(2, Math.floor((W - m.l - m.r) / 110));
+  const daily = series.every(s => s.daily);
+  let xt = [];
+  if (daily) { // une graduation par jour, espacee si besoin
+    const days = Math.round((x1 - x0) / 864e5), every = Math.max(1, Math.ceil(days / nx));
+    for (let t = x0; t <= x1 + 1; t += every * 864e5) xt.push(t);
+  } else for (let i = 0; i <= nx; i++) xt.push(x0 + (x1 - x0) * i / nx);
+  let prevLbl = null;
+  xt.forEach((t, i) => {
+    const lbl = fmtDate(t, !daily && withTime && x1 - x0 < 3 * 864e5);
+    if (lbl === prevLbl) return; prevLbl = lbl;
+    const anchor = X(t) < m.l + 30 ? "start" : X(t) > W - m.r - 30 ? "end" : "middle";
+    svg += `<text x="${X(t)}" y="${H - 6}" text-anchor="${anchor}">${esc(lbl)}</text>`;
+  });
+  for (const s of series) {
+    const pts = s.points.filter(p => p[1] != null && isFinite(p[1]));
+    if (!pts.length) continue;
+    // coupe la ligne s'il manque des releves (trou > 3x l'intervalle habituel)
+    const gap = (DATA?.collectEvery || 10) * 60e3 * 3;
+    let d = "";
+    pts.forEach((p, i) => {
+      const brk = i === 0 || (withTime && p[0] - pts[i - 1][0] > gap && !s.daily);
+      d += `${brk ? "M" : "L"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`;
+    });
+    svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? `stroke-dasharray="${s.dash === "dot" ? "1 4" : "6 4"}"` : ""}/>`;
+    if (!s.dash && pts.length <= 40) for (const p of pts)
+      svg += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="${s.color}" stroke="${cssVar("--surface-1")}" stroke-width="2"/>`;
+  }
+  svg += `<line class="xh" y1="${m.t}" y2="${H - m.b}" stroke="${cssVar("--axis")}" stroke-width="1" visibility="hidden"/>`;
+  svg += `<rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg>`;
+  box.innerHTML = svg;
+  const tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip);
+  const svgEl = box.querySelector("svg"), xh = box.querySelector(".xh");
+  svgEl.addEventListener("mousemove", ev => {
+    const r = svgEl.getBoundingClientRect();
+    const px = (ev.clientX - r.left) * W / r.width;
+    const t = x0 + (px - m.l) / (W - m.l - m.r) * (x1 - x0);
+    let best = null;
+    for (const p of all) if (!best || Math.abs(p[0] - t) < Math.abs(best - t)) best = p[0];
+    const tol = (x1 - x0) / 30 + 1;
+    const rows = series.map(s => {
+      let q = null;
+      for (const p of s.points) if (p[1] != null && (!q || Math.abs(p[0] - best) < Math.abs(q[0] - best))) q = p;
+      return q && Math.abs(q[0] - best) <= tol ? { s, v: q[1] } : null;
+    }).filter(Boolean);
+    xh.setAttribute("x1", X(best)); xh.setAttribute("x2", X(best)); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = `<div class="t">${esc(fmtDate(best, withTime))}</div>` + rows.map(o =>
+      `<div class="row"><i style="background:${o.s.color}"></i>${esc(o.s.name)}<b>${esc(yFmt(o.v))}</b></div>`).join("");
+    tip.style.display = "block";
+    const bx = X(best) * r.width / W;
+    tip.style.left = Math.min(Math.max(0, bx + 12), r.width - tip.offsetWidth) + "px";
+    tip.style.top = "8px";
+    if (bx + 12 + tip.offsetWidth > r.width) tip.style.left = Math.max(0, bx - tip.offsetWidth - 12) + "px";
+  });
+  svgEl.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+  // vue tableau (accessibilite)
+  const det = document.createElement("details");
+  const times = [...new Set(all.map(p => p[0]))].sort((a, b) => b - a).slice(0, 200);
+  det.innerHTML = `<summary>Voir les données</summary><div class="scroll"><table><tr><th>Date</th>${series.map(s => `<th>${esc(s.name)}</th>`).join("")}</tr>` +
+    times.map(t => `<tr><td>${esc(fmtDate(t, withTime))}</td>${series.map(s => {
+      const p = s.points.find(q => q[0] === t); return `<td>${p ? esc(yFmt(p[1])) : ""}</td>`; }).join("")}</tr>`).join("") +
+    `</table></div>`;
+  el.appendChild(det);
+}
+
+// ------------------------------------------------------------------ calculs
+const colorOf = i => cssVar(`--series-${(i % 8) + 1}`);
+const dayMs = s => Date.parse(s + "T00:00:00Z");
+function snapsOf(g) { return g.snapshots.map(([ts, playing, visits, fav, up, down]) => ({ t: ts * 1000, playing, visits, fav, up, down })); }
+function at(snaps, t) { // releve le plus proche d'un instant, a 25 % pres de l'ecart demande
+  let best = null; for (const s of snaps) if (!best || Math.abs(s.t - t) < Math.abs(best.t - t)) best = s; return best;
+}
+function delta(snaps, hours, key) {
+  if (snaps.length < 2) return null;
+  const last = snaps[snaps.length - 1], target = last.t - hours * 3600e3;
+  const prev = at(snaps, target);
+  if (!prev || Math.abs(prev.t - target) > hours * 3600e3 * 0.25 || prev === last) return null;
+  return last[key] - prev[key];
+}
+const likeRate = s => s && (s.up + s.down) ? s.up / (s.up + s.down) : null;
+function avgLast(points, n = 7) {
+  const v = points.slice(-n).map(p => p[1]).filter(x => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+function benchAvg(g, metric, pct, dates) {
+  const b = g.benchmarks?.[metric]?.[pct]; if (!b) return null;
+  const set = dates ? new Set(dates) : null;
+  const v = b.filter(p => !set || set.has(p[0])).map(p => p[1]);
+  const vals = v.length ? v : b.slice(-7).map(p => p[1]);
+  return vals.length ? vals.reduce((a, c) => a + c, 0) / vals.length : null;
+}
+
+// ------------------------------------------------------------------ mon jeu
+function renderMine() {
+  const root = $("#mine");
+  const mine = DATA.games.filter(g => g.mine);
+  if (!mine.length) { root.innerHTML = ""; return; }
+  root.innerHTML = "";
+  for (const g of mine) {
+    const A = g.analytics || {};
+    const last = k => (A[k] || []).slice(-1)[0];
+    const sn = snapsOf(g), ls = sn[sn.length - 1];
+    const dau7 = (A.DailyActiveUsers || []).slice(-7);
+    const small = !dau7.length || Math.max(...dau7.map(p => p[1])) < 10;
+    const cmp = (metric, mine, fmt) => {
+      const dates = (A[metric] || []).slice(-7).map(p => p[0]);
+      const p50 = benchAvg(g, metric, "50", dates), p90 = benchAvg(g, metric, "90", dates);
+      if (p50 == null || mine == null) return "Pas de repère disponible";
+      const pos = mine >= p50 ? `<span class="up">▲ au-dessus</span>` : `<span class="down">▼ en dessous</span>`;
+      return `${pos} de la médiane (${fmt(p50)}) · top 10 % : ${fmt(p90)}`;
+    };
+    const ses7 = avgLast(A.AverageSessionLengthMinutes || []), d17 = avgLast(A.ForwardD1Retention || []);
+    const sec = document.createElement("div");
+    if (!Object.keys(A).length) { // pas d'analytics privees (version en ligne) : chiffres publics seulement
+      sec.innerHTML = `
+        <h2>${esc(g.label)} <span class="sub" style="font-weight:400;color:var(--text-secondary)">· universe ${g.universeId}${g.placeId ? " · place " + g.placeId : ""}</span></h2>
+        <div class="tiles" style="margin-top:12px">
+          <div class="card tile"><div class="label">Joueurs en ligne</div><div class="value">${fmtN(ls?.playing)}</div><div class="cmp">au dernier relevé</div></div>
+          <div class="card tile"><div class="label">Visites</div><div class="value">${fmtN(ls?.visits)}</div><div class="cmp">${delta(sn, 24, "visits") != null ? "+" + fmtN(delta(sn, 24, "visits")) + " en 24 h" : "écart sur 24 h bientôt disponible"}</div></div>
+          <div class="card tile"><div class="label">Favoris</div><div class="value">${fmtN(ls?.fav)}</div><div class="cmp">${ls && ls.visits ? fmtN(ls.fav / ls.visits * 1000) + " pour 1 000 visites" : "—"}</div></div>
+          <div class="card tile"><div class="label">Taux de like</div><div class="value">${fmtPct(likeRate(ls))}</div><div class="cmp">${ls ? (ls.up + ls.down) + " vote(s)" : "jeu non public"}</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><div class="chart-title">Joueurs en ligne</div><div class="chart-sub">CCU à chaque relevé</div><div class="c-ccu"></div></div>
+          <div class="card"><div class="chart-title">Visites cumulées</div><div class="chart-sub">Compteur public de Roblox</div><div class="c-vis"></div></div>
+        </div>`;
+      root.appendChild(sec);
+      lineChart($(".c-ccu", sec), { withTime: true, yInt: true, series: [{ name: "En ligne", color: colorOf(0), points: sn.map(s => [s.t, s.playing]) }] });
+      lineChart($(".c-vis", sec), { withTime: true, yInt: true, yMin0: false, series: [{ name: "Visites", color: colorOf(0), points: sn.map(s => [s.t, s.visits]) }] });
+      continue;
+    }
+    sec.innerHTML = `
+      <h2>${esc(g.label)} <span class="sub" style="font-weight:400;color:var(--text-secondary)">· universe ${g.universeId}${g.placeId ? " · place " + g.placeId : ""}</span></h2>
+      <p class="lead">Analytics privées (Open Cloud, mêmes chiffres que le Creator Dashboard), comparées aux repères Roblox des jeux du même genre. Moyennes sur les 7 derniers jours disponibles.
+      ${DATA.lastAnalytics ? "Dernière mise à jour : " + esc(fmtDate(DATA.lastAnalytics * 1000, true)) + "." : ""}</p>
+      ${small ? `<div class="warn">⚠ Moins de 10 joueurs par jour : ces chiffres reflètent surtout tes propres tests. Roblox n'active toutes les analytics et les repères qu'à partir de 10 DAU sur 7 jours.</div>` : ""}
+      <div class="tiles" style="margin-top:12px">
+        <div class="card tile"><div class="label">Joueurs actifs / jour (DAU)</div><div class="value">${fmtN(last("DailyActiveUsers")?.[1])}</div><div class="cmp">${last("DailyActiveUsers") ? "le " + esc(fmtDate(dayMs(last("DailyActiveUsers")[0]))) : "pas encore de données"}</div></div>
+        <div class="card tile"><div class="label">Sessions / jour</div><div class="value">${fmtN(last("Visits")?.[1])}</div><div class="cmp">Visites publiques cumulées : ${fmtN(ls?.visits)}</div></div>
+        <div class="card tile"><div class="label">Durée moyenne de session</div><div class="value">${fmtMin(ses7)}</div><div class="cmp">${cmp("AverageSessionLengthMinutes", ses7, fmtMin)}</div></div>
+        <div class="card tile"><div class="label">Rétention J1</div><div class="value">${fmtPct(d17)}</div><div class="cmp">${cmp("ForwardD1Retention", d17, fmtPct)}</div></div>
+        <div class="card tile"><div class="label">Temps de jeu / joueur / jour</div><div class="value">${fmtMin(avgLast(A.AveragePlayTimeMinutesPerDAU || []))}</div><div class="cmp">Somme des sessions d'un joueur sur la journée</div></div>
+        <div class="card tile"><div class="label">Revenus (Robux)</div><div class="value">${fmtN((A.DailyRevenue || []).reduce((a, p) => a + p[1], 0))}</div><div class="cmp">Total sur la période importée</div></div>
+        <div class="card tile"><div class="label">Favoris · taux de like</div><div class="value">${fmtN(ls?.fav)} · ${fmtPct(likeRate(ls))}</div><div class="cmp">${ls ? (ls.up + ls.down) + " vote(s) public(s)" : "jeu non public"}</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div class="chart-title">Joueurs actifs et sessions par jour</div><div class="chart-sub">Open Cloud, par jour UTC</div><div class="c-dau"></div></div>
+        <div class="card"><div class="chart-title">Durée moyenne de session (min)</div><div class="chart-sub">Ton jeu face à la médiane et au top 10 % du genre</div><div class="c-ses"></div></div>
+        <div class="card"><div class="chart-title">Rétention J1</div><div class="chart-sub">Part des nouveaux joueurs revenus le lendemain</div><div class="c-d1"></div></div>
+        <div class="card"><div class="chart-title">Joueurs en ligne (relevés publics)</div><div class="chart-sub">CCU à chaque relevé de l'outil</div><div class="c-ccu"></div></div>
+      </div>`;
+    root.appendChild(sec);
+    const toPts = arr => (arr || []).map(p => [dayMs(p[0]), p[1]]);
+    const benchSeries = metric => ["50", "90"].filter(p => g.benchmarks?.[metric]?.[p]).map(p => ({
+      name: p === "50" ? "Médiane du genre" : "Top 10 % du genre", color: cssVar("--ref"), dash: p === "50" ? "dash" : "dot", daily: true,
+      points: toPts(g.benchmarks[metric][p]),
+    }));
+    // fenetre : depuis la premiere donnee du jeu moins 14 jours, pour garder un peu de repere
+    const clip = (series, from) => series.map(s => ({ ...s, points: s.points.filter(p => p[0] >= from) }));
+    const firstOwn = Math.min(...["DailyActiveUsers", "AverageSessionLengthMinutes", "ForwardD1Retention"]
+      .flatMap(k => toPts(A[k]).map(p => p[0])), Date.now());
+    const from = firstOwn - 14 * 864e5;
+    lineChart($(".c-dau", sec), { yInt: true, series: [
+      { name: "DAU", color: colorOf(0), daily: true, points: toPts(A.DailyActiveUsers) },
+      { name: "Sessions", color: colorOf(1), daily: true, points: toPts(A.Visits) }] });
+    lineChart($(".c-ses", sec), { yFmt: v => nf1.format(v), series: clip([
+      { name: g.label, color: colorOf(0), daily: true, points: toPts(A.AverageSessionLengthMinutes) },
+      ...benchSeries("AverageSessionLengthMinutes")], from) });
+    lineChart($(".c-d1", sec), { yFmt: fmtPct, series: clip([
+      { name: g.label, color: colorOf(0), daily: true, points: toPts(A.ForwardD1Retention) },
+      ...benchSeries("ForwardD1Retention")], from) });
+    lineChart($(".c-ccu", sec), { withTime: true, yInt: true, series: [
+      { name: "En ligne", color: colorOf(0), points: sn.map(s => [s.t, s.playing]) }] });
+  }
+}
+
+// ------------------------------------------------------------------ comparaison
+function rowsCmp() {
+  return DATA.games.map((g, i) => {
+    const sn = snapsOf(g), ls = sn[sn.length - 1];
+    return {
+      g, i, color: colorOf(i), label: g.label, playing: ls?.playing ?? null, visits: ls?.visits ?? null,
+      fav: ls?.fav ?? null, like: likeRate(ls), fpk: ls && ls.visits ? ls.fav / ls.visits * 1000 : null,
+      d24: delta(sn, 24, "visits"), d7: delta(sn, 24 * 7, "visits"), created: g.created ? Date.parse(g.created) : null,
+    };
+  });
+}
+function renderTable() {
+  const cols = [
+    ["label", "Jeu"], ["playing", "En ligne"], ["visits", "Visites"], ["d24", "Visites +24 h"], ["d7", "Visites +7 j"],
+    ["fav", "Favoris"], ["fpk", "Fav. / 1 000 visites"], ["like", "Taux de like"], ["created", "Créé le"], ["x", ""],
+  ];
+  const rows = rowsCmp();
+  const { key, dir } = state.sort;
+  rows.sort((a, b) => {
+    const va = a[key], vb = b[key];
+    if (va == null) return 1; if (vb == null) return -1;
+    return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+  });
+  const fmt = (k, v) => k === "like" ? fmtPct(v) : k === "created" ? (v ? fmtDate(v) + " " + new Date(v).getFullYear() : "—")
+    : k === "d24" || k === "d7" ? (v == null ? "—" : (v >= 0 ? "+" : "") + fmtN(v)) : fmtN(v);
+  $("#cmpTable").innerHTML = `<tr>${cols.map(([k, l]) => `<th data-k="${k}">${l}${key === k ? (dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("")}</tr>` +
+    rows.map(r => `<tr class="${r.g.mine ? "mine" : ""}"><td><span class="name"><span class="sw" style="background:${r.color}"></span>${r.g.icon ? `<img src="${esc(r.g.icon)}" alt="">` : ""}<a href="https://www.roblox.com/games/${r.g.placeId || ""}" target="_blank" rel="noopener" style="color:inherit">${esc(r.label)}</a>${r.g.mine ? " (moi)" : ""}${r.g.available === 0 ? " · non public" : ""}</span></td>` +
+      cols.slice(1, -1).map(([k]) => `<td>${esc(fmt(k, r[k]))}</td>`).join("") +
+      `<td>${r.g.mine || STATIC ? "" : `<button class="x" data-rm="${r.g.universeId}" title="Ne plus suivre">✕</button>`}</td></tr>`).join("");
+  $("#cmpTable").querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; if (k === "x") return;
+    state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : -1 }; renderTable();
+  });
+  $("#cmpTable").querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ne plus suivre ce jeu ? Son historique reste dans la base.")) return;
+    await fetch("/api/remove?id=" + b.dataset.rm, { method: "POST" }); load();
+  });
+}
+function renderCmpChart() {
+  const from = state.range ? Date.now() - state.range * 864e5 : 0;
+  const series = DATA.games.map((g, i) => {
+    const sn = snapsOf(g).filter(s => s.t >= from);
+    let points;
+    if (state.metric === "vph") {
+      points = [];
+      for (let k = 1; k < sn.length; k++) {
+        const dh = (sn[k].t - sn[k - 1].t) / 3600e3;
+        if (dh > 0 && sn[k].visits != null && sn[k - 1].visits != null) points.push([sn[k].t, (sn[k].visits - sn[k - 1].visits) / dh]);
+      }
+    } else if (state.metric === "like") points = sn.map(s => [s.t, likeRate(s) == null ? null : likeRate(s) * 100]);
+    else points = sn.map(s => [s.t, s[state.metric === "favorites" ? "fav" : state.metric]]);
+    return { name: g.label, color: colorOf(i), points };
+  });
+  lineChart($("#cmpChart"), {
+    series, withTime: true, height: 300, log: state.scale === "log" && state.metric !== "like",
+    yMin0: state.metric !== "like", yInt: ["playing", "visits", "favorites"].includes(state.metric), yFmt: state.metric === "like" ? v => nf1.format(v) + " %" : fmtN,
+  });
+}
+
+// ------------------------------------------------------------------ chargement
+async function load() {
+  const r = await fetch(STATIC ? "data.json?t=" + Date.now() : "/api/data"); DATA = await r.json();
+  $("#status").textContent = DATA.lastCollect
+    ? `${DATA.games.length} jeux suivis · dernier relevé ${fmtDate(DATA.lastCollect * 1000, true)} · ` +
+      (STATIC ? `relevé auto par GitHub toutes les ${DATA.collectEvery} min environ` : `relevé auto toutes les ${DATA.collectEvery} min tant que le serveur tourne`)
+    : "Aucun relevé pour l'instant";
+  renderMine(); renderTable(); renderCmpChart();
+}
+$("#btnCollect").onclick = async e => {
+  e.target.disabled = true; e.target.textContent = "Relevé…";
+  const r = await (await fetch("/api/collect", { method: "POST" })).json();
+  e.target.disabled = false; e.target.textContent = "Relever maintenant";
+  if (!r.ok) alert(r.message); load();
+};
+$("#btnTheme").onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  localStorage.setItem("theme", document.documentElement.dataset.theme); load();
+};
+if (localStorage.getItem("theme")) document.documentElement.dataset.theme = localStorage.getItem("theme");
+$("#selMetric").onchange = e => { state.metric = e.target.value; renderCmpChart(); };
+for (const [id, k] of [["#segRange", "range"], ["#segScale", "scale"]])
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    state[k] = k === "range" ? +b.dataset.v : b.dataset.v; renderCmpChart();
+  });
+async function addId(id) {
+  const r = await (await fetch("/api/add?id=" + encodeURIComponent(id), { method: "POST" })).json();
+  if (!r.ok) alert(r.message || "Échec"); load();
+}
+$("#btnAdd").onclick = () => { const v = $("#inId").value.trim(); if (/^\d+$/.test(v)) addId(v); else alert("Entre un nombre (placeId ou universeId)."); };
+$("#btnSearch").onclick = async () => {
+  const q = $("#inSearch").value.trim(); if (!q) return;
+  $("#searchRes").innerHTML = '<div class="note">Recherche…</div>';
+  const res = await (await fetch("/api/search?q=" + encodeURIComponent(q))).json();
+  const tracked = new Set(DATA.games.map(g => g.universeId));
+  $("#searchRes").innerHTML = !res.length ? '<div class="note">Aucun résultat.</div>' :
+    `<table><tr><th>Jeu</th><th>Créateur</th><th>En ligne</th><th>Taux de like</th><th></th></tr>${res.map(r => {
+      const tot = (r.up || 0) + (r.down || 0);
+      return `<tr><td>${esc(r.name)}</td><td>${esc(r.creator)}</td><td>${fmtN(r.playing)}</td><td>${tot ? fmtPct(r.up / tot) : "—"}</td>
+        <td>${tracked.has(r.universeId) ? "suivi" : `<button data-add="${r.universeId}">Suivre</button>`}</td></tr>`; }).join("")}</table>`;
+  $("#searchRes").querySelectorAll("[data-add]").forEach(b => b.onclick = () => { b.disabled = true; addId(b.dataset.add); });
+};
+$("#inSearch").addEventListener("keydown", e => { if (e.key === "Enter") $("#btnSearch").click(); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => DATA && (renderMine(), renderCmpChart()), 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => DATA && load());
+load();
+setInterval(load, 60e3);
+</script>
+</body>
+</html>
