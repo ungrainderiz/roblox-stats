@@ -12,6 +12,7 @@ Le reste des analytics privees reste sur ton PC, dans la version locale.
 from __future__ import annotations
 
 import csv
+import datetime as dt
 import json
 import shutil
 import sqlite3
@@ -27,6 +28,8 @@ GAMES_PATH = ROOT / "data" / "games.json"
 DOCS = ROOT / "docs"
 FIELDS = ["ts", "universe_id", "playing", "visits", "favorites", "up", "down"]
 FULL_RES_DAYS = 14  # au-dela, un point par heure dans data.json
+TELE_PATH = ROOT / "data" / "telemetry.json"   # parcours des joueurs (DataStore Telemetry), sans les erreurs
+TELE_HISTORY_DAYS = 30
 
 WORKFLOW = """name: Releve des stats
 on:
@@ -46,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Releve Roblox
         run: python3 gh.py collect
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
       - name: Enregistrer
         run: |
           git config user.name "github-actions[bot]"
@@ -114,7 +119,36 @@ def collect() -> None:
     GAMES_PATH.write_text(json.dumps({str(k): v for k, v in meta.items()}, ensure_ascii=False, indent=1),
                           encoding="utf-8")
     print(f"releve : {n} jeu(x)")
+    collect_telemetry()
     build()
+
+
+def collect_telemetry() -> None:
+    """Compteurs du DataStore « Telemetry » des jeux "mine" -> data/telemetry.json, SANS les erreurs.
+    Il faut le secret ROBLOX_API_KEY du depot (permission universe-datastores.objects:read) ; sinon rien."""
+    key = rs.load_env().get("ROBLOX_API_KEY")
+    if not key:
+        print("telemetrie : pas de secret ROBLOX_API_KEY, ignoree")
+        return
+    tele = json.loads(TELE_PATH.read_text(encoding="utf-8")) if TELE_PATH.exists() else {}
+    today = dt.datetime.now(dt.timezone.utc).date()
+    for g in rs.load_config()["games"]:
+        if not g.get("mine") or g.get("hidden"):
+            continue
+        uid = str(g["universeId"])
+        days = tele.setdefault(uid, {})
+        back = 1 if days else TELE_HISTORY_DAYS  # premiere fois : tout l'historique, ensuite aujourd'hui + hier
+        try:
+            for i in range(back + 1):
+                day = (today - dt.timedelta(days=i)).isoformat()
+                js = rs.read_telemetry_day(g["universeId"], day, key)
+                if js is not None:
+                    days[day] = {k: v for k, v in js.items() if k not in ("erreurs", "erreursIgnorees")}
+        except Exception as e:  # cle refusee, Roblox en panne : on garde ce qu'on a
+            print(f"telemetrie {uid} : {e}")
+    TELE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    TELE_PATH.write_text(json.dumps(tele, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"telemetrie : {sum(len(d) for d in tele.values())} jour(s)")
 
 
 def _int(x):
@@ -132,6 +166,7 @@ def build() -> None:
                 snaps.setdefault(int(r["universe_id"]), []).append(
                     [int(r["ts"]), _int(r["playing"]), _int(r["visits"]), _int(r["favorites"]),
                      _int(r["up"]), _int(r["down"])])
+    tele = json.loads(TELE_PATH.read_text(encoding="utf-8")) if TELE_PATH.exists() else {}
     cutoff = int(time.time()) - FULL_RES_DAYS * 86400
     last = 0
     out = []
@@ -158,6 +193,8 @@ def build() -> None:
             "snapshots": thin, "analytics": {}, "benchmarks": {},
             "detail": detail.get(str(uid)),
         })
+        if g.get("mine") and tele.get(str(uid)):
+            out[-1]["telemetry"] = tele[str(uid)]
     data = {"games": out, "lastCollect": last or None, "lastAnalytics": None,
             "collectEvery": 15, "now": int(time.time()), "static": True}
     DOCS.mkdir(exist_ok=True)

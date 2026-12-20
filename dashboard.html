@@ -544,7 +544,7 @@ function renderTelemetry(g, root) {
       <div class="card tile"><div class="label">Sessions terminées</div><div class="value">${fmtN(sum.sessions)}</div><div class="cmp">${fmtN(newcomers)} arrivée(s) de nouveaux · ${fmtN(veterans)} d'anciens</div></div>
       <div class="card tile"><div class="label">Durée moyenne d'une session</div><div class="value">${fmtMin(sum.sessions ? sum.minutes / sum.sessions : null)}</div><div class="cmp">de l'arrivée au départ du serveur</div></div>
       <div class="card tile"><div class="label">Plus grosse perte (nouveaux)</div><div class="value" style="font-size:20px">${wO ? esc(wO.r.name) : "—"}</div><div class="cmp">${wO ? `<span class="down">−${nf1.format(wO.lost * 100)} %</span> par rapport à l'étape d'avant` : "pas assez d'étapes"}</div></div>
-      <div class="card tile"><div class="label">Erreurs différentes</div><div class="value">${fmtN(errs.length)}</div><div class="cmp">${fmtN(errs.reduce((a, e) => a + e.n, 0))} occurrence(s) au total</div></div>
+      ${DATA.static ? "" : `<div class="card tile"><div class="label">Erreurs différentes</div><div class="value">${fmtN(errs.length)}</div><div class="cmp">${fmtN(errs.reduce((a, e) => a + e.n, 0))} occurrence(s) au total</div></div>`}
     </div>
     <div class="grid2">
       <div class="card"><div class="chart-title">Accueil des nouveaux joueurs</div><div class="chart-sub">Combien de nouveaux joueurs atteignent chaque étape · % de l'arrivée · <span style="color:var(--bad)">perte</span> depuis l'étape d'avant</div>${funnelHtml(onboard)}</div>
@@ -562,12 +562,12 @@ function renderTelemetry(g, root) {
         ${dep.sort((a, b) => b.n - a.n).slice(0, 40).map(d => `<tr><td>${esc(d.where)}</td><td class="left">${esc(d.result)}</td><td class="left">${esc(d.duels)}</td><td class="left">${esc(d.kind || "")}</td>
           <td>${nf.format(d.n)} <small style="color:var(--text-secondary)">${fmtPct(d.n / depTotal)}</small></td><td>${fmtMin(d.minutes / d.n)}</td></tr>`).join("")}</table></div></div>
     </div>
-    <div class="card" style="margin-top:12px"><div class="chart-title">Erreurs à corriger</div>
+    ${DATA.static ? "" : `<div class="card" style="margin-top:12px"><div class="chart-title">Erreurs à corriger</div>
       <div class="chart-sub">Erreurs des scripts serveur et client, et avertissements (dont les erreurs attrapées par un pcall puis affichées avec warn), regroupées par message.</div>
       ${errs.length ? `<div class="scroll"><table><tr><th>Message</th><th>Type</th><th>Fois</th><th>Jours</th><th>Dernière</th></tr>
       ${errs.slice(0, 60).map(e => `<tr><td class="msg">${esc(e.msg)}${e.src ? `<div class="pill">${esc(e.src)}</div>` : ""}${e.trace ? `<details><summary>trace</summary><pre class="trace">${esc(e.trace)}</pre></details>` : ""}</td>
         <td class="left">${esc(kindLbl[e.kind] || e.kind)}</td><td>${nf.format(e.n)}</td><td>${e.days}</td><td>${e.last ? esc(fmtDate(e.last * 1000, true)) : "—"}</td></tr>`).join("")}</table></div>`
-      : `<div class="empty">Aucune erreur enregistrée sur cette période.</div>`}</div>`;
+      : `<div class="empty">Aucune erreur enregistrée sur cette période.</div>`}</div>`}`;
   sec.querySelectorAll(".seg button[data-v]").forEach(b => b.addEventListener("click", () => { state.teleRange = b.dataset.v; renderMine(); }));
   sec.querySelectorAll(".seg button[data-dev]").forEach(b => b.addEventListener("click", () => { state.teleDev = b.dataset.dev; renderMine(); }));
 }
