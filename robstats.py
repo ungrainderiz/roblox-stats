@@ -7,6 +7,9 @@ Commandes :
   python robstats.py serve [--port 8765] [--every 10]
         Tableau de bord sur http://127.0.0.1:8765 et releve automatique
         des donnees publiques toutes les N minutes tant qu'il tourne.
+        Avec une cle ROBLOX_API_KEY dans stats/.env (permission
+        universe-datastores.objects:read), lit aussi chaque minute les
+        compteurs du jeu (DataStore « Telemetry ») : presque en direct.
   python robstats.py collect            Un releve public maintenant.
   python robstats.py add <id> [--mine]  Suivre un jeu (universeId ou placeId).
   python robstats.py remove <universeId>
@@ -386,6 +389,60 @@ def store_telemetry(uid: int, days: dict) -> int:
     return len(rows)
 
 
+# ------------------------------------------- compteurs du jeu, presque en direct
+LIVE_EVERY = 60          # secondes : le jeu ecrit lui-meme ses compteurs chaque minute
+LIVE_HISTORY_DAYS = 30   # jours relus a la premiere lecture reussie
+LIVE = {"ok": None, "at": None, "message": "pas encore lu"}
+
+
+def read_telemetry_day(uid: int, day: str, key: str) -> dict | None:
+    """Un jour du DataStore « Telemetry » ; None si personne n'a joue ce jour-la."""
+    q = urllib.parse.urlencode({"datastoreName": "Telemetry", "entryKey": f"jour_{day}"})
+    st, js = http_json(
+        f"https://apis.roblox.com/datastores/v1/universes/{uid}/standard-datastores/datastore/entries/entry?{q}",
+        headers={"x-api-key": key}, tries=2)
+    if st == 200 and isinstance(js, dict):
+        return js
+    if st in (204, 404):
+        return None
+    if st in (401, 403):
+        raise RuntimeError(f"cle refusee (HTTP {st}) : il faut universe-datastores.objects:read sur le DataStore Telemetry de ce jeu")
+    raise RuntimeError(f"DataStore : HTTP {st}")
+
+
+def live_once(key: str, history: bool) -> None:
+    now = dt.datetime.now(dt.timezone.utc)
+    back = LIVE_HISTORY_DAYS if history else 1 if now.hour == 0 else 0  # apres minuit : finit aussi la veille
+    for g in load_config()["games"]:
+        if not g.get("mine") or g.get("hidden"):
+            continue
+        found = {}
+        for i in range(back + 1):
+            day = (now.date() - dt.timedelta(days=i)).isoformat()
+            js = read_telemetry_day(g["universeId"], day, key)
+            if js is not None:
+                found[day] = js
+        if found:
+            store_telemetry(g["universeId"], found)
+
+
+def live_loop(stop: threading.Event) -> None:
+    done_history = False
+    while not stop.is_set():
+        key = load_env().get("ROBLOX_API_KEY")  # relu a chaque tour : pas besoin de relancer
+        if not key:
+            LIVE.update(ok=None, message="pas de cle ROBLOX_API_KEY dans stats/.env")
+        else:
+            try:
+                live_once(key, not done_history)
+                done_history = True
+                LIVE.update(ok=True, at=int(time.time()), message="")
+            except Exception as e:  # noqa: BLE001
+                LIVE.update(ok=False, message=str(e))
+                log(f"lecture en direct echouee : {e}")
+        stop.wait(LIVE_EVERY)
+
+
 def import_file(path: str) -> None:
     js = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # -sig : accepte un BOM (fichiers Windows)
     uid = int(js["universeId"])
@@ -432,7 +489,8 @@ def dashboard_data() -> dict:
             "telemetry": tele.get(uid, {}), "detail": detail.get(str(uid)),
         })
     return {"games": tracked, "lastCollect": last, "lastAnalytics": last_ana,
-            "collectEvery": cfg.get("collect_every_minutes", 10), "now": int(time.time())}
+            "collectEvery": cfg.get("collect_every_minutes", 10), "now": int(time.time()),
+            "live": dict(LIVE)}
 
 
 # --------------------------------------------------------------------- serveur
@@ -498,6 +556,7 @@ def serve(port: int, every: float | None) -> None:
     if every > 0:
         threading.Thread(target=collector_loop, args=(every, stop), daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    threading.Thread(target=live_loop, args=(stop,), daemon=True).start()
     log(f"Tableau de bord : http://127.0.0.1:{port}  (releve toutes les {every:g} min, Ctrl+C pour arreter)")
     try:
         srv.serve_forever()
