@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Releve Roblox
         run: python3 gh.py collect
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
       - name: Enregistrer
         run: |
           git config user.name "github-actions[bot]"
