@@ -486,7 +486,7 @@ function renderTelemetry(g, root) {
         <div class="val">${nf.format(r.n)}<small>${fmtPct(r.n / rows[0].n)}</small>${lost != null && lost > 0 ? `<small class="drop">−${nf1.format(lost * 100)} %</small>` : ""}</div>`;
     }).join("") + `</div>`;
   };
-  const onboard = funnel("accueil");
+  const onboard = funnel("accueil"), tuto = funnel("tuto");
   // boucle recurrente : « duel » (Hide & Snipe) ou « vie » (Elemix)
   const loopKey = funnel("duel").length ? "duel" : "vie";
   const duel = funnel(loopKey);
@@ -494,11 +494,12 @@ function renderTelemetry(g, root) {
     : ["Chaque vie en zone de combat (tous les joueurs)", "De l'apparition à la mort : repart-il au combat ?"];
   // autres compteurs, regroupes par prefixe
   const GROUPES = { fin: "Fins de duel", mort: "Causes de mort", "apres mort": "Après une mort", menu: "Menu titre", lobby: "Lobby",
-    teleport: "Téléportations (pas comptées comme départs)", intro: "Intro", file: "Recherche d'adversaire", arrivee: "Arrivées" };
+    teleport: "Téléportations (pas comptées comme départs)", intro: "Intro", file: "Recherche d'adversaire", arrivee: "Arrivées",
+    "tuto quitte": "Tuto quitté en route", "tuto suivant": "Étapes du tuto passées avec « Suivant »" };
   const groups = {};
   for (const [k, n] of Object.entries(sum.etapes)) {
     const i = k.indexOf(":"); if (i < 0) continue;
-    const pre = k.slice(0, i); if (pre === "accueil" || pre === loopKey) continue;
+    const pre = k.slice(0, i); if (pre === "accueil" || pre === "tuto" || pre === loopKey) continue;
     (groups[pre] ||= []).push([k.slice(i + 1), n]);
   }
   const groupsHtml = Object.entries(groups).map(([pre, rows]) => `<div class="note"><b>${esc(GROUPES[pre] || pre)}</b> : ` +
@@ -530,6 +531,7 @@ function renderTelemetry(g, root) {
       <div class="card"><div class="chart-title">Accueil des nouveaux joueurs</div><div class="chart-sub">Combien de nouveaux joueurs atteignent chaque étape · % de l'arrivée · <span style="color:var(--bad)">perte</span> depuis l'étape d'avant</div>${funnelHtml(onboard)}</div>
       <div class="card"><div class="chart-title">${loopTitle[0]}</div><div class="chart-sub">${loopTitle[1]}</div>${funnelHtml(duel)}
         ${groupsHtml}</div>
+      ${tuto.length ? `<div class="card"><div class="chart-title">Tuto</div><div class="chart-sub">Combien de passages atteignent chaque étape, réussie ou passée avec « Suivant »</div>${funnelHtml(tuto)}</div>` : ""}
     </div>
     <div class="grid2">
       <div class="card"><div class="chart-title">À quel moment ils quittent le jeu</div><div class="chart-sub">Où était le joueur au moment de partir · part des départs</div>
@@ -573,9 +575,9 @@ function renderDetail() {
     demographics: () => empty("Détails masqués", `${fmtN(d.mau)} joueurs actifs ce mois-ci. Pays, âge, genre et langue s'afficheront à partir de 10 joueurs : en dessous, on pourrait reconnaître quelqu'un.`),
     economy: () => empty("Pas encore de données", "Le jeu n'envoie pas encore ses gains et dépenses de pièces à Roblox."),
     journeys: () => empty("Pas encore de données", "Le jeu n'envoie pas encore d'événements de parcours à Roblox."),
-    funnels: () => `<div class="grid2">` + d.funnels.list.map(f => `<div class="card"><div class="chart-title">${esc(f.name)}</div><div class="chart-sub">Joueurs à chaque étape · ${esc(d.funnels.period)}</div>` +
-      bars(f.steps.map(([n, v], i) => { const p = i ? f.steps[i - 1][1] : v, lost = p ? 1 - v / p : 0;
-        return [`${i + 1}. ${n}`, v, `<small>${fmtPct(v / f.steps[0][1])}</small>${lost > 0 ? `<small class="drop">−${nf1.format(lost * 100)} %</small>` : ""}`]; })) + `</div>`).join("") + `</div>`,
+    funnels: () => `<div class="grid2">` + d.funnels.list.map(f => `<div class="card"><div class="chart-title">${esc(f.name)}</div><div class="chart-sub">${f.pending ? "Pas encore de données" : "Joueurs à chaque étape · " + esc(d.funnels.period)}</div>` +
+      (f.pending ? `<div class="note">${esc(f.pending)}</div><div class="funnel">${f.steps.map(([n], i) => `<div class="lbl">${i + 1}. ${esc(n)}</div><div class="track"></div><div class="val">—</div>`).join("")}</div>` : bars(f.steps.map(([n, v], i) => { const p = i ? f.steps[i - 1][1] : v, lost = p ? 1 - v / p : 0;
+        return [`${i + 1}. ${n}`, v, `<small>${fmtPct(v / f.steps[0][1])}</small>${lost > 0 ? `<small class="drop">−${nf1.format(lost * 100)} %</small>` : ""}`]; }))) + `</div>`).join("") + `</div>`,
     explore: () => `<div class="card"><div class="controls"><select id="selDetail" aria-label="Statistique">${Object.entries(d.series).map(([k, s]) =>
       `<option value="${k}" ${k === state.detailMetric ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select></div><div data-chart="${esc(state.detailMetric)}"></div></div>`,
   };

@@ -18,7 +18,8 @@
       "period": "7 derniers jours",
       "list": [
         { "name": "Accueil des nouveaux joueurs", "steps": [["Arrivée", 5], ["Sort du menu", 5], ["Premier combat", 5], ["3 min de jeu", 5], ["Premier kill", 4], ["10 min de jeu", 1]] },
-        { "name": "Une vie en combat", "steps": [["Apparaît en combat", 5], ["Engage le combat", 5], ["Fait un kill", 5], ["Meurt", 5], ["Repart au combat", 5]] }
+        { "name": "Une vie en combat", "steps": [["Apparaît en combat", 5], ["Engage le combat", 5], ["Fait un kill", 5], ["Meurt", 5], ["Repart au combat", 5]] },
+        { "name": "Tuto", "pending": "Les chiffres arriveront quand des joueurs auront fait le tuto dans la prochaine version publiée du jeu.", "steps": [["Arrive au tuto", null], ["Marche", null], ["Double saut", null], ["Dash", null], ["Prépare l'eau", null], ["Sort sur le mannequin", null], ["Combo vapeur", null], ["Coup de poing", null], ["Sort de zone", null], ["Tuto fini", null]] }
       ]
     },
     "journeys": null,
