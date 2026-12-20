@@ -205,7 +205,9 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 let DATA = null;
 const STATIC = !["127.0.0.1", "localhost"].includes(location.hostname);
 if (STATIC) {
-  $("#btnCollect").hidden = true; $("#addSection").hidden = true; $("#staticNote").hidden = false;
+  // en ligne : ouvre la page GitHub où lancer le relevé (bouton « Run workflow », réservé au propriétaire du dépôt)
+  $("#btnCollect").title = "Ouvre GitHub Actions : clique sur « Run workflow » ; le site se met à jour 1 à 2 min après";
+  $("#addSection").hidden = true; $("#staticNote").hidden = false;
 }
 const state = { metric: "playing", range: 7, scale: "log", sort: { key: "playing", dir: -1 }, detailMetric: "dau" };
 
@@ -690,6 +692,7 @@ async function load() {
   renderMine(); renderDetail(); renderTable(); renderCmpChart();
 }
 $("#btnCollect").onclick = async e => {
+  if (STATIC) { window.open("https://github.com/ungrainderiz/roblox-stats/actions/workflows/collect.yml", "_blank", "noopener"); return; }
   e.target.disabled = true; e.target.textContent = "Relevé…";
   const r = await (await fetch("/api/collect", { method: "POST" })).json();
   e.target.disabled = false; e.target.textContent = "Relever maintenant";
