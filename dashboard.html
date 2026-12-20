@@ -122,6 +122,8 @@ td button.x { padding: 0 6px; border: none; background: none; color: var(--text-
 td.msg { text-align: left; white-space: normal; max-width: 520px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 td.left { text-align: left; }
 .pill { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 11.5px; border: 1px solid var(--border); color: var(--text-secondary); }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs button[aria-pressed="true"] { background: var(--btn); color: #fff; border-color: transparent; }
 pre.trace { white-space: pre-wrap; font-size: 11.5px; color: var(--text-secondary); margin: 4px 0 0; }
 .search-res td button { padding: 2px 10px; }
 </style>
@@ -142,6 +144,7 @@ pre.trace { white-space: pre-wrap; font-size: 11.5px; color: var(--text-secondar
   </header>
 
   <section id="mine"></section>
+  <section id="detail"></section>
 
   <h2>Face aux autres jeux de magie</h2>
   <p class="lead">Des arènes d'éléments et de sorts, proches d'Elemix. Chiffres publics de Roblox ; l'historique de chaque jeu commence à son premier relevé.</p>
@@ -182,7 +185,7 @@ pre.trace { white-space: pre-wrap; font-size: 11.5px; color: var(--text-secondar
     <div id="searchRes" class="search-res"></div>
   </div>
   </div>
-  <p class="note" id="staticNote" hidden>Version en ligne, mise à jour automatiquement par GitHub Actions (prévu toutes les 15 min, en pratique toutes les quelques heures). Pour changer les jeux suivis, modifie <code>config.json</code> dans le dépôt GitHub. Les analytics privées (rétention, sessions, revenus) ne sont visibles que dans la version locale.</p>
+  <p class="note" id="staticNote" hidden>Version en ligne, mise à jour automatiquement par GitHub Actions (prévu toutes les 15 min, en pratique toutes les quelques heures). Pour changer les jeux suivis, modifie <code>config.json</code> dans le dépôt GitHub. Les statistiques détaillées, elles, sont mises à jour à la main.</p>
 </div>
 
 <script>
@@ -204,7 +207,7 @@ const STATIC = !["127.0.0.1", "localhost"].includes(location.hostname);
 if (STATIC) {
   $("#btnCollect").hidden = true; $("#addSection").hidden = true; $("#staticNote").hidden = false;
 }
-const state = { metric: "playing", range: 7, scale: "log", sort: { key: "playing", dir: -1 } };
+const state = { metric: "playing", range: 7, scale: "log", sort: { key: "playing", dir: -1 }, detailMetric: "dau" };
 
 // ------------------------------------------------------------------ graphique
 // series: [{name, color, dash?, points:[[ms, v]]}]
@@ -547,6 +550,52 @@ function renderTelemetry(g, root) {
   sec.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { state.teleRange = b.dataset.v; renderMine(); }));
 }
 
+// ------------------------------------------------------------------ statistiques detaillees (Creator Dashboard)
+const TABS = [["retention", "Rétention"], ["engagement", "Engagement"], ["acquisition", "Acquisition"], ["demographics", "Démographie"],
+  ["economy", "Économie"], ["funnels", "Entonnoirs"], ["journeys", "Parcours"], ["explore", "Explorer"]];
+const UNITS = { n: fmtN, min: fmtMin, h: v => v == null ? "—" : nf1.format(v) + " h", "%": fmtPct };
+function renderDetail() {
+  const root = $("#detail"), g = DATA.games.find(x => x.mine && x.detail);
+  if (!g) { root.innerHTML = ""; return; }
+  const d = g.detail, tab = state.detailTab || "retention", R = d.retention, E = d.engagement, Q = d.acquisition;
+  const tile = (label, value, cmp) => `<div class="card tile"><div class="label">${label}</div><div class="value">${value}</div><div class="cmp">${cmp || ""}</div></div>`;
+  const chart = k => `<div class="card"><div class="chart-title">${esc(d.series[k].label)}</div><div class="chart-sub">Par jour (UTC)</div><div data-chart="${k}"></div></div>`;
+  const empty = (title, text) => `<div class="card empty"><b>${title}</b><br>${text}</div>`;
+  const bars = rows => { const top = Math.max(...rows.map(r => r[1]), 1);
+    return `<div class="funnel">` + rows.map(([n, v, extra]) => `<div class="lbl">${esc(n)}</div><div class="track"><div class="bar" style="width:${v / top * 100}%"></div></div><div class="val">${fmtN(v)}${extra || ""}</div>`).join("") + `</div>`; };
+  const views = {
+    retention: () => `<div class="tiles">${tile("Retour le lendemain (J1)", fmtPct(R.d1), "des nouveaux joueurs")}${tile("Retour après 7 jours (J7)", fmtPct(R.d7), "des nouveaux joueurs")}${tile("Retour après 30 jours (J30)", fmtPct(R.d30), "le jeu est trop récent pour en juger")}${tile("Fidélité", fmtPct(R.stickiness), "joueurs du jour / joueurs du mois, moyenne sur 56 jours")}</div>
+      <div class="grid2">${chart("stickiness")}${chart("new")}</div>`,
+    engagement: () => `<div class="tiles">${tile("Joueurs actifs sur 30 jours", fmtN(d.mau), "au " + esc(fmtDate(dayMs(d.to))))}${tile("Temps de jeu par joueur", fmtMin(E.playtime), "par jour de jeu")}${tile("Durée d'une session", fmtMin(E.session), `nouveaux : ${fmtMin(E.sessionNew)}<br>habitués : ${fmtMin(E.sessionReturning)}`)}${tile("Encore là après 5 min", fmtPct(E.after5min), "des nouveaux, à leur première session")}</div>
+      <div class="grid2">${chart("dau")}${chart("sessions")}${chart("sessionLength")}${chart("playtime")}</div>`,
+    acquisition: () => `<div class="tiles">${tile("Nouveaux joueurs", fmtN(Q.newPlayers), "sur 56 jours")}${tile("Voient le jeu, puis jouent", fmtPct(Q.conversion), "taux de conversion")}${tile("Temps de jeu sur 7 jours", fmtMin(Q.playtime7d), "par nouveau joueur")}</div>
+      <div class="grid2"><div class="card"><div class="chart-title">D'où viennent les nouveaux joueurs</div><div class="chart-sub">Sur 56 jours</div>${bars(Q.sources)}</div>${chart("impressions")}</div>`,
+    demographics: () => empty("Détails masqués", `${fmtN(d.mau)} joueurs actifs ce mois-ci. Pays, âge, genre et langue s'afficheront à partir de 10 joueurs : en dessous, on pourrait reconnaître quelqu'un.`),
+    economy: () => empty("Pas encore de données", "Le jeu n'envoie pas encore ses gains et dépenses de pièces à Roblox."),
+    journeys: () => empty("Pas encore de données", "Le jeu n'envoie pas encore d'événements de parcours à Roblox."),
+    funnels: () => `<div class="grid2">` + d.funnels.list.map(f => `<div class="card"><div class="chart-title">${esc(f.name)}</div><div class="chart-sub">Joueurs à chaque étape · ${esc(d.funnels.period)}</div>` +
+      bars(f.steps.map(([n, v], i) => { const p = i ? f.steps[i - 1][1] : v, lost = p ? 1 - v / p : 0;
+        return [`${i + 1}. ${n}`, v, `<small>${fmtPct(v / f.steps[0][1])}</small>${lost > 0 ? `<small class="drop">−${nf1.format(lost * 100)} %</small>` : ""}`]; })) + `</div>`).join("") + `</div>`,
+    explore: () => `<div class="card"><div class="controls"><select id="selDetail" aria-label="Statistique">${Object.entries(d.series).map(([k, s]) =>
+      `<option value="${k}" ${k === state.detailMetric ? "selected" : ""}>${esc(s.label)}</option>`).join("")}</select></div><div data-chart="${esc(state.detailMetric)}"></div></div>`,
+  };
+  root.innerHTML = `<h2>Statistiques détaillées</h2>
+    <p class="lead">Chiffres du Creator Dashboard, lus le ${esc(fmtDate(dayMs(d.readAt)))} et mis à jour à la main. Avec ${fmtN(d.mau)} joueurs actifs ce mois-ci, tests du créateur compris, ils ne montrent pas encore de vraie tendance.</p>
+    <div class="tabs" role="group" aria-label="Rubrique">${TABS.map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === tab}">${l}</button>`).join("")}</div>
+    ${views[tab]()}`;
+  root.querySelectorAll("[data-chart]").forEach(el => {
+    const s = d.series[el.dataset.chart], known = new Map(s.points);
+    let pts = s.points;
+    if (s.zero) { // jours sans joueur = 0 ; les moyennes, elles, n'existent pas ces jours-la
+      pts = []; const end = Math.max(dayMs(d.to), dayMs(s.points[s.points.length - 1][0]));
+      for (let t = dayMs(d.from); t <= end; t += 864e5) { const k = new Date(t).toISOString().slice(0, 10); pts.push([k, known.get(k) ?? 0]); }
+    }
+    lineChart(el, { yFmt: UNITS[s.unit], yInt: s.unit === "n", height: 220, series: [{ name: s.label, color: colorOf(0), daily: true, points: pts.map(p => [dayMs(p[0]), p[1]]) }] });
+  });
+  root.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { state.detailTab = b.dataset.v; renderDetail(); });
+  const sel = $("#selDetail", root); if (sel) sel.onchange = () => { state.detailMetric = sel.value; renderDetail(); $("#selDetail").focus(); };
+}
+
 // ------------------------------------------------------------------ comparaison
 function rowsCmp() {
   return DATA.games.map((g, i) => {
@@ -616,7 +665,7 @@ async function load() {
   const me = DATA.games.find(g => g.mine);
   if (me?.icon) { $("#logo").src = me.icon; $("#logo").hidden = false; }
   if (me?.placeId) { $("#btnPlay").href = "https://www.roblox.com/games/" + me.placeId; $("#btnPlay").hidden = false; }
-  renderMine(); renderTable(); renderCmpChart();
+  renderMine(); renderDetail(); renderTable(); renderCmpChart();
 }
 $("#btnCollect").onclick = async e => {
   e.target.disabled = true; e.target.textContent = "Relevé…";
@@ -654,7 +703,7 @@ $("#btnSearch").onclick = async () => {
   $("#searchRes").querySelectorAll("[data-add]").forEach(b => b.onclick = () => { b.disabled = true; addId(b.dataset.add); });
 };
 $("#inSearch").addEventListener("keydown", e => { if (e.key === "Enter") $("#btnSearch").click(); });
-let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => DATA && (renderMine(), renderCmpChart()), 150); });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => DATA && (renderMine(), renderDetail(), renderCmpChart()), 150); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => DATA && load());
 load();
 setInterval(load, 60e3);

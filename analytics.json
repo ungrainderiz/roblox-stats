@@ -1,0 +1,38 @@
+{
+  "10779805967": {
+    "readAt": "2026-12-20",
+    "from": "2026-11-29",
+    "to": "2026-12-18",
+    "mau": 4,
+    "retention": { "d1": 0, "d7": 0, "d30": 0, "stickiness": 0.0923 },
+    "engagement": { "playtime": 23.6, "session": 7.9, "sessionNew": 1.9, "sessionReturning": 11.8, "after5min": 0.25 },
+    "acquisition": {
+      "newPlayers": 7,
+      "conversion": 0.25,
+      "playtime7d": 33.7,
+      "sources": [["Autre", 5], ["Amis", 2], ["Recommandations de l'accueil", 0], ["Recherche", 0], ["Publicité", 0], ["Classements Roblox", 0]]
+    },
+    "demographics": null,
+    "economy": null,
+    "funnels": {
+      "period": "7 derniers jours",
+      "list": [
+        { "name": "Accueil des nouveaux joueurs", "steps": [["Arrivée", 5], ["Sort du menu", 5], ["Premier combat", 5], ["3 min de jeu", 5], ["Premier kill", 4], ["10 min de jeu", 1]] },
+        { "name": "Une vie en combat", "steps": [["Apparaît en combat", 5], ["Engage le combat", 5], ["Fait un kill", 5], ["Meurt", 5], ["Repart au combat", 5]] }
+      ]
+    },
+    "journeys": null,
+    "series": {
+      "dau": { "label": "Joueurs par jour", "unit": "n", "zero": true, "points": [["2026-11-29", 2], ["2026-12-03", 1], ["2026-12-04", 3], ["2026-12-06", 1], ["2026-12-07", 1], ["2026-12-11", 2], ["2026-12-13", 1], ["2026-12-14", 2], ["2026-12-16", 1], ["2026-12-18", 2]] },
+      "new": { "label": "Nouveaux joueurs par jour", "unit": "n", "zero": true, "points": [["2026-11-29", 2], ["2026-12-04", 1], ["2026-12-11", 1], ["2026-12-19", 3]] },
+      "mau": { "label": "Joueurs actifs sur 30 jours", "unit": "n", "points": [["2026-11-29", 2], ["2026-12-03", 2], ["2026-12-04", 3], ["2026-12-06", 3], ["2026-12-07", 3], ["2026-12-11", 4], ["2026-12-13", 4], ["2026-12-14", 4], ["2026-12-16", 4], ["2026-12-18", 4]] },
+      "sessions": { "label": "Sessions par jour", "unit": "n", "zero": true, "points": [["2026-11-29", 17], ["2026-12-03", 6], ["2026-12-04", 4], ["2026-12-06", 5], ["2026-12-07", 3], ["2026-12-11", 2], ["2026-12-13", 1], ["2026-12-14", 2], ["2026-12-16", 3], ["2026-12-18", 5]] },
+      "sessionLength": { "label": "Durée moyenne d'une session", "unit": "min", "points": [["2026-11-29", 1.9], ["2026-12-03", 3.62], ["2026-12-04", 19.91], ["2026-12-06", 3.46], ["2026-12-07", 21.66], ["2026-12-11", 15.69], ["2026-12-13", 0.15], ["2026-12-14", 12.52], ["2026-12-16", 10.04], ["2026-12-18", 15.14]] },
+      "playtime": { "label": "Temps de jeu par joueur et par jour", "unit": "min", "points": [["2026-11-29", 16.12], ["2026-12-03", 21.72], ["2026-12-04", 26.55], ["2026-12-06", 17.32], ["2026-12-07", 64.98], ["2026-12-11", 15.69], ["2026-12-13", 0.15], ["2026-12-14", 12.52], ["2026-12-16", 30.12], ["2026-12-18", 37.85]] },
+      "hours": { "label": "Temps de jeu total par jour", "unit": "h", "zero": true, "points": [["2026-11-29", 0.54], ["2026-12-03", 0.36], ["2026-12-04", 1.33], ["2026-12-06", 0.29], ["2026-12-07", 1.08], ["2026-12-11", 0.52], ["2026-12-13", 0], ["2026-12-14", 0.42], ["2026-12-16", 0.5], ["2026-12-18", 1.26]] },
+      "stickiness": { "label": "Fidélité (joueurs du jour / du mois)", "unit": "%", "points": [["2026-11-29", 1], ["2026-12-03", 0.5], ["2026-12-04", 1], ["2026-12-06", 0.3333], ["2026-12-07", 0.3333], ["2026-12-11", 0.5], ["2026-12-13", 0.25], ["2026-12-14", 0.5], ["2026-12-16", 0.25], ["2026-12-18", 0.5]] },
+      "impressions": { "label": "Nouveaux joueurs qui ont vu le jeu", "unit": "n", "zero": true, "points": [["2026-12-04", 2], ["2026-12-06", 1], ["2026-12-11", 1], ["2026-12-16", 1], ["2026-12-18", 1], ["2026-12-19", 5]] },
+      "depart": { "label": "Minutes jouées (sessions terminées)", "unit": "min", "points": [["2026-12-16", 18.3], ["2026-12-18", 75.7], ["2026-12-19", 90.1]] }
+    }
+  }
+}

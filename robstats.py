@@ -40,6 +40,7 @@ DB_PATH = ROOT / "data" / "stats.db"
 CONFIG_PATH = ROOT / "config.json"
 ENV_PATH = ROOT / ".env"
 DASHBOARD = ROOT / "dashboard.html"
+DETAIL_PATH = ROOT / "analytics.json"  # chiffres du Creator Dashboard, publies
 UA = "robstats/1.0 (outil local de suivi)"
 
 # Metriques Open Cloud lues pour tes propres jeux.
@@ -124,6 +125,13 @@ def load_config() -> dict:
     if CONFIG_PATH.exists():
         return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     return {"collect_every_minutes": 10, "games": []}
+
+
+def load_detail() -> dict:
+    """Statistiques detaillees recopiees du Creator Dashboard, par universeId."""
+    if DETAIL_PATH.exists():
+        return json.loads(DETAIL_PATH.read_text(encoding="utf-8"))
+    return {}
 
 
 def save_config(cfg: dict) -> None:
@@ -408,7 +416,7 @@ def dashboard_data() -> dict:
             tele.setdefault(r["universe_id"], {})[r["day"]] = json.loads(r["payload"])
         last = con.execute("SELECT MAX(ts) FROM snapshots").fetchone()[0]
         last_ana = con.execute("SELECT MAX(fetched_at) FROM analytics").fetchone()[0]
-    tracked = []
+    tracked, detail = [], load_detail()
     for g in cfg["games"]:
         if g.get("hidden"):
             continue  # toujours releve, mais pas affiche
@@ -421,7 +429,7 @@ def dashboard_data() -> dict:
             "available": meta.get("available"), "created": meta.get("created"),
             "snapshots": snaps.get(uid, []),
             "analytics": ana.get(uid, {}), "benchmarks": bench.get(uid, {}),
-            "telemetry": tele.get(uid, {}),
+            "telemetry": tele.get(uid, {}), "detail": detail.get(str(uid)),
         })
     return {"games": tracked, "lastCollect": last, "lastAnalytics": last_ana,
             "collectEvery": cfg.get("collect_every_minutes", 10), "now": int(time.time())}

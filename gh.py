@@ -6,8 +6,8 @@
   python gh.py export <dossier> (en local) Prepare un dossier pret a envoyer sur
                                 GitHub, avec l'historique deja releve sur ce PC.
 
-Seules les donnees publiques vont sur GitHub : les analytics privees restent
-sur ton PC, dans la version locale.
+Vont sur GitHub : les chiffres publics et les totaux choisis dans analytics.json.
+Le reste des analytics privees reste sur ton PC, dans la version locale.
 """
 from __future__ import annotations
 
@@ -124,6 +124,7 @@ def _int(x):
 def build() -> None:
     cfg = rs.load_config()
     meta = load_games()
+    detail = rs.load_detail()
     snaps: dict[int, list] = {}
     if CSV_PATH.exists():
         with CSV_PATH.open(encoding="utf-8") as f:
@@ -155,6 +156,7 @@ def build() -> None:
             "name": m.get("name"), "creator": m.get("creator"), "placeId": m.get("place_id"),
             "icon": m.get("icon_url"), "available": m.get("available"), "created": m.get("created"),
             "snapshots": thin, "analytics": {}, "benchmarks": {},
+            "detail": detail.get(str(uid)),
         })
     data = {"games": out, "lastCollect": last or None, "lastAnalytics": None,
             "collectEvery": 15, "now": int(time.time()), "static": True}
@@ -172,7 +174,7 @@ def export(dest: str) -> None:
         shutil.rmtree(d)
     (d / "data").mkdir(parents=True)
     (d / ".github" / "workflows").mkdir(parents=True)
-    for name in ("robstats.py", "gh.py", "config.json", "dashboard.html"):
+    for name in ("robstats.py", "gh.py", "config.json", "analytics.json", "dashboard.html"):
         shutil.copyfile(ROOT / name, d / name)
     (d / ".github" / "workflows" / "collect.yml").write_text(WORKFLOW, encoding="utf-8")
     (d / "README.md").write_text(README, encoding="utf-8")
