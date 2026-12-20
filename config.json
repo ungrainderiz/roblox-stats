@@ -2,44 +2,86 @@
   "collect_every_minutes": 10,
   "games": [
     {
+      "universeId": 10779805967,
+      "label": "Elemix",
+      "mine": true
+    },
+    {
+      "universeId": 10776415554,
+      "label": "Voxel Element Arena",
+      "mine": false
+    },
+    {
+      "universeId": 9949303437,
+      "label": "Element Arena",
+      "mine": false
+    },
+    {
+      "universeId": 2822776643,
+      "label": "Elemental Magic Arena",
+      "mine": false
+    },
+    {
+      "universeId": 10773220786,
+      "label": "Voxel Magic Battles",
+      "mine": false
+    },
+    {
+      "universeId": 10767581765,
+      "label": "Draw Spells Magic Arena",
+      "mine": false
+    },
+    {
+      "universeId": 224422602,
+      "label": "Elemental Battlegrounds",
+      "mine": false
+    },
+    {
+      "universeId": 10770042868,
+      "label": "Wizard Battlegrounds: Combine",
+      "mine": false
+    },
+    {
       "universeId": 10786704746,
       "label": "Hide & Snipe",
-      "mine": true
+      "mine": true,
+      "hidden": true
     },
     {
       "universeId": 10531449187,
       "label": "Hide n Snipe",
-      "mine": false
+      "mine": false,
+      "hidden": true
     },
     {
       "universeId": 10003846420,
       "label": "Camo Or Snipe!",
-      "mine": false
+      "mine": false,
+      "hidden": true
     },
     {
       "universeId": 10778981395,
       "label": "Snipe and Hide!",
-      "mine": false
+      "mine": false,
+      "hidden": true
     },
     {
       "universeId": 10728750348,
       "label": "Sniper Duels 2.0",
-      "mine": false
+      "mine": false,
+      "hidden": true
     },
     {
       "universeId": 7264587281,
       "label": "SNIPER DUELS",
-      "mine": false
+      "mine": false,
+      "hidden": true
     },
     {
       "universeId": 10776132753,
       "label": "Dive & Catch 🪂",
-      "mine": false
-    },
-    {
-      "universeId": 10779805967,
-      "label": "Elemental Duels | Elemix",
-      "mine": false
+      "mine": false,
+      "hidden": true
     }
   ]
 }

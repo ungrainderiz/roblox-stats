@@ -143,6 +143,8 @@ def add_game(any_id: int, mine: bool = False, label: str | None = None) -> dict:
     uid = resolve_universe(any_id)
     for g in cfg["games"]:
         if g["universeId"] == uid:
+            if g.pop("hidden", None):  # jeu masque : on le reaffiche
+                save_config(cfg)
             return g
     st, js = http_json(f"https://games.roblox.com/v1/games?universeIds={uid}")
     name = None
@@ -183,6 +185,9 @@ def db() -> sqlite3.Connection:
             universe_id INTEGER, metric TEXT, percentile TEXT, time TEXT,
             value REAL, btype TEXT, genre TEXT,
             PRIMARY KEY(universe_id, metric, percentile, time));
+        CREATE TABLE IF NOT EXISTS telemetry(
+            universe_id INTEGER, day TEXT, payload TEXT,
+            PRIMARY KEY(universe_id, day));
         """
     )
     return con
@@ -359,10 +364,26 @@ def fetch_analytics(days: int = 90) -> None:
         log(f"{g['label']} : {store_analytics(uid, metrics, benches)}")
 
 
+def store_telemetry(uid: int, days: dict) -> int:
+    """Jours du DataStore « Telemetry » du jeu : {"AAAA-MM-JJ": {etapes, departs, erreurs, sessions, minutes}}.
+    Une cle jour_AAAA-MM-JJ ou studio_AAAA-MM-JJ est acceptee telle quelle."""
+    rows = []
+    for day, payload in days.items():
+        day = day.replace("jour_", "")
+        if day.startswith("studio_"):
+            continue  # playtests Studio : pas des vrais joueurs
+        rows.append((uid, day[:10], json.dumps(payload, ensure_ascii=False)))
+    with _db_lock, db() as con:
+        con.executemany("INSERT OR REPLACE INTO telemetry VALUES(?,?,?)", rows)
+    return len(rows)
+
+
 def import_file(path: str) -> None:
-    js = json.loads(Path(path).read_text(encoding="utf-8"))
+    js = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # -sig : accepte un BOM (fichiers Windows)
     uid = int(js["universeId"])
     log(f"import {uid} : {store_analytics(uid, js.get('metrics', {}), js.get('benchmarks', {}))}")
+    if js.get("telemetry"):
+        log(f"import {uid} : {store_telemetry(uid, js['telemetry'])} jour(s) de telemetrie")
 
 
 # ------------------------------------------------------------------- donnees
@@ -382,10 +403,15 @@ def dashboard_data() -> dict:
         for r in con.execute("SELECT * FROM benchmarks ORDER BY time"):
             bench.setdefault(r["universe_id"], {}).setdefault(r["metric"], {}).setdefault(
                 r["percentile"], []).append([r["time"], r["value"], r["btype"], r["genre"]])
+        tele = {}
+        for r in con.execute("SELECT * FROM telemetry ORDER BY day"):
+            tele.setdefault(r["universe_id"], {})[r["day"]] = json.loads(r["payload"])
         last = con.execute("SELECT MAX(ts) FROM snapshots").fetchone()[0]
         last_ana = con.execute("SELECT MAX(fetched_at) FROM analytics").fetchone()[0]
     tracked = []
     for g in cfg["games"]:
+        if g.get("hidden"):
+            continue  # toujours releve, mais pas affiche
         uid = g["universeId"]
         meta = games.get(uid, {})
         tracked.append({
@@ -395,6 +421,7 @@ def dashboard_data() -> dict:
             "available": meta.get("available"), "created": meta.get("created"),
             "snapshots": snaps.get(uid, []),
             "analytics": ana.get(uid, {}), "benchmarks": bench.get(uid, {}),
+            "telemetry": tele.get(uid, {}),
         })
     return {"games": tracked, "lastCollect": last, "lastAnalytics": last_ana,
             "collectEvery": cfg.get("collect_every_minutes", 10), "now": int(time.time())}
