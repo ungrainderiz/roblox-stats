@@ -441,6 +441,12 @@ function renderMine() {
 }
 
 // ------------------------------------------------------------------ parcours, departs, erreurs (script Telemetry du jeu)
+function liveNote() {
+  const l = DATA.live;
+  if (!l) return "";
+  if (l.ok) return `<p class="note">Lecture en direct : actualisé à ${esc(new Date(l.at * 1000).toLocaleTimeString("fr-FR"))}, environ 1 à 2 min de délai.</p>`;
+  return `<p class="note"><span class="down">Lecture en direct arrêtée</span> : ${esc(l.message)}${l.at ? ` (dernière lecture réussie à ${esc(new Date(l.at * 1000).toLocaleTimeString("fr-FR"))})` : ""}.</p>`;
+}
 function renderTelemetry(g, root) {
   if (!g.telemetry) return; // version en ligne : donnees privees absentes
   const days = Object.keys(g.telemetry).sort();
@@ -448,26 +454,34 @@ function renderTelemetry(g, root) {
   root.appendChild(sec);
   const head = `<h2>Parcours des joueurs : quand et pourquoi ils partent</h2>
     <p class="lead">Données du script <code>ServerScriptService.Telemetry</code> du jeu (DataStore « Telemetry », une clé par jour UTC).
-    Les playtests Studio ne sont pas comptés.</p>`;
+    Les playtests Studio ne sont pas comptés.</p>
+    ${liveNote()}`;
   if (!days.length) {
     sec.innerHTML = head + `<div class="card empty">Pas encore de données. Elles arrivent une fois le jeu publié avec le script Telemetry et
-      que de vrais joueurs l'ont lancé, puis importées avec <code>python robstats.py import fichier.json</code> (voir LISEZMOI.md).</div>`;
+      que de vrais joueurs l'ont lancé.</div>`;
     return;
   }
   // choix de la periode
   const ranges = [["1", "Dernier jour"], ["7", "7 j"], ["30", "30 j"], ["0", "Tout"]];
   const sel = state.teleRange ?? "7";
   const pick = sel === "0" ? days : days.slice(-Number(sel));
+  // choix de l'appareil : clé appareils de chaque jour (PC, Mobile, Tablette, Console, VR, Inconnu)
+  const DEV_ORDRE = ["PC", "Mobile", "Tablette", "Console", "VR", "Inconnu"];
+  const devs = [...new Set(pick.flatMap(d => Object.keys(g.telemetry[d].appareils || {})))]
+    .sort((a, b) => (DEV_ORDRE.indexOf(a) + 99) % 99 - (DEV_ORDRE.indexOf(b) + 99) % 99);
+  const dev = devs.includes(state.teleDev) ? state.teleDev : "all";
+  const devDaysWithout = dev === "all" ? 0 : pick.filter(d => !g.telemetry[d].appareils).length;
   const sum = { etapes: {}, departs: {}, erreurs: {}, sessions: 0, minutes: 0 };
   for (const d of pick) {
-    const t = g.telemetry[d];
+    const full = g.telemetry[d];
+    const t = dev === "all" ? full : ((full.appareils || {})[dev] || {});
+    for (const [k, v] of Object.entries(full.erreurs || {})) {
+      const o = sum.erreurs[k] || (sum.erreurs[k] = { ...v, n: 0, days: 0 });
+      o.n += v.n; o.days += 1; o.last = Math.max(o.last || 0, v.last || 0);
+    }
     for (const [k, v] of Object.entries(t.etapes || {})) sum.etapes[k] = (sum.etapes[k] || 0) + v;
     for (const [k, v] of Object.entries(t.departs || {})) {
       const o = sum.departs[k] || (sum.departs[k] = { n: 0, minutes: 0 }); o.n += v.n; o.minutes += v.minutes;
-    }
-    for (const [k, v] of Object.entries(t.erreurs || {})) {
-      const o = sum.erreurs[k] || (sum.erreurs[k] = { ...v, n: 0, days: 0 });
-      o.n += v.n; o.days += 1; o.last = Math.max(o.last || 0, v.last || 0);
     }
     sum.sessions += t.sessions || 0; sum.minutes += t.minutes || 0;
   }
@@ -520,7 +534,12 @@ function renderTelemetry(g, root) {
   sec.innerHTML = head + `
     <div class="controls"><div class="seg" role="group" aria-label="Période">${ranges.map(([v, l]) =>
       `<button data-v="${v}" aria-pressed="${v === sel}">${l}</button>`).join("")}</div>
+      <div class="seg dev" role="group" aria-label="Appareil">${[["all", "Tous"], ...devs.map(a => [a, a])].map(([v, l]) =>
+        `<button data-dev="${esc(v)}" aria-pressed="${v === dev}">${esc(l)}</button>`).join("")}</div>
       <span class="note" style="margin:0">${pick.length} jour(s) : ${esc(fmtDate(dayMs(pick[0])))} → ${esc(fmtDate(dayMs(pick[pick.length - 1])))}</span></div>
+    ${!devs.length ? `<p class="note">Séparation par appareil : pas encore de données (il faut publier le jeu avec la nouvelle version du script Telemetry).</p>`
+      : devDaysWithout ? `<p class="note">${devDaysWithout} jour(s) de cette période datent d'avant la séparation par appareil : ils ne comptent pas dans « ${esc(dev)} ». Les erreurs restent celles de tous les appareils.</p>`
+      : dev !== "all" ? `<p class="note">Les erreurs restent celles de tous les appareils.</p>` : ""}
     <div class="tiles">
       <div class="card tile"><div class="label">Sessions terminées</div><div class="value">${fmtN(sum.sessions)}</div><div class="cmp">${fmtN(newcomers)} arrivée(s) de nouveaux · ${fmtN(veterans)} d'anciens</div></div>
       <div class="card tile"><div class="label">Durée moyenne d'une session</div><div class="value">${fmtMin(sum.sessions ? sum.minutes / sum.sessions : null)}</div><div class="cmp">de l'arrivée au départ du serveur</div></div>
@@ -549,7 +568,8 @@ function renderTelemetry(g, root) {
       ${errs.slice(0, 60).map(e => `<tr><td class="msg">${esc(e.msg)}${e.src ? `<div class="pill">${esc(e.src)}</div>` : ""}${e.trace ? `<details><summary>trace</summary><pre class="trace">${esc(e.trace)}</pre></details>` : ""}</td>
         <td class="left">${esc(kindLbl[e.kind] || e.kind)}</td><td>${nf.format(e.n)}</td><td>${e.days}</td><td>${e.last ? esc(fmtDate(e.last * 1000, true)) : "—"}</td></tr>`).join("")}</table></div>`
       : `<div class="empty">Aucune erreur enregistrée sur cette période.</div>`}</div>`;
-  sec.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => { state.teleRange = b.dataset.v; renderMine(); }));
+  sec.querySelectorAll(".seg button[data-v]").forEach(b => b.addEventListener("click", () => { state.teleRange = b.dataset.v; renderMine(); }));
+  sec.querySelectorAll(".seg button[data-dev]").forEach(b => b.addEventListener("click", () => { state.teleDev = b.dataset.dev; renderMine(); }));
 }
 
 // ------------------------------------------------------------------ statistiques detaillees (Creator Dashboard)
