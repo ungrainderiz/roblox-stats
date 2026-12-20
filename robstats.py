@@ -115,7 +115,8 @@ def load_env() -> dict:
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
                 env[k.strip()] = v.strip().strip('"').strip("'")
-    env.update({k: v for k, v in os.environ.items() if k.startswith("ROBLOX_")})
+    # strip : un secret GitHub collé avec un retour à la ligne final est refusé dans l'en-tête HTTP
+    env.update({k: v.strip() for k, v in os.environ.items() if k.startswith("ROBLOX_")})
     return env
 
 
